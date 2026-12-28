@@ -1,0 +1,26 @@
+# Allowlist: everything is ignored unless it is named below. A new kind of file is added here on purpose.
+*
+!*/
+!/.gitignore
+!/README.md
+!/LICENSE
+!/.github/workflows/*.yml
+!/package.json
+!/pnpm-lock.yaml
+!/.claude/skills/**/*.md
+!/extension/manifest.json
+!/extension/core/**/*.js
+!/extension/core/**/*.css
+!/extension/core/**/*.html
+!/extension/core/**/*.png
+!/extension/sites/mods.json
+!/extension/sites/*/*/*.js
+!/extension/sites/*/*/*.mjs
+!/host/**/*.mjs
+!/tools/**/*.mjs
+!/tests/**/*.mjs
+
+# Never, whatever the kind: packages, the test browser's profile, pages as the user sees them.
+node_modules/
+.profile/
+.snapshots/

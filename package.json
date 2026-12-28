@@ -1,0 +1,24 @@
+{
+  "name": "site-mods",
+  "description": "A Chrome extension through which a coding agent fixes the websites you use",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "imports": {
+    "#tests/*": "./tests/*",
+    "#tools/*": "./tools/*"
+  },
+  "scripts": {
+    "install-host": "node host/install.mjs",
+    "open": "node tools/open.mjs",
+    "test": "node --test \"tests/*.test.mjs\" \"extension/sites/**/*.test.mjs\"",
+    "live": "node tests/live.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.61.1"
+  }
+}

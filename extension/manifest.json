@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Site Mods",
+  "description": "Свои правки к чужим сайтам. Моды лежат в sites/<домен>/",
+  "version": "0.1.0",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "scripting",
+    "storage",
+    "tabs",
+    "alarms",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "core/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "core/popup.html",
+    "default_icon": "core/icon.png"
+  },
+  "icons": {
+    "128": "core/icon.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuqvDdlAJTTpsJg/6pDGJGvdjnmuDh/KULF2qL9/alkyZqlOuyQ0sbwaKl4J48T5ZRKPQ6v4/8UPNEuD6VtKByn+z7MCMOHFkpaJ+s0m+EJpbQqS8jtFprIhC6QdgXUjJJ0W9zG3Wub1+aAwYAxrX6+cQWS/r+Vt1fGq9YomkTattvCpe2siIT4LIFE7iDpGBpXHlTNIhVceiExai3imKxIIZQJ1ph9DuXV1MifP22fL2XLHzu0NvzyUoOSx8erEkXjQM1jp63W1ArLOjQx2iWesD7Ktv9IW7abD/49M+46jj5xL2icFsDIfU/Jeaec+wE65C4sV7yhZxsLe0zc532wIDAQAB"
+}

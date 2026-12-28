@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Site Mods</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <h1 id="site"></h1>
+    <div class="fold"><section id="mods" class="card"></section></div>
+    <div class="fold"><section id="chat" aria-live="polite"></section></div>
+    <form id="form">
+      <textarea id="text" rows="3" placeholder="Что здесь улучшить?" aria-label="Что здесь улучшить?"></textarea>
+      <label class="attach" title="Агент увидит страницу такой, какой её видите вы, вместе с данными аккаунта">
+        <input id="with-page" type="checkbox" /> Приложить снимок страницы
+      </label>
+      <div class="actions">
+        <select id="model" aria-label="Модель">
+          <option value="opus">Opus</option>
+          <option value="sonnet">Sonnet</option>
+          <option value="haiku">Haiku</option>
+          <option value="fable">Fable</option>
+        </select>
+        <button id="send" class="main">Улучшить</button>
+      </div>
+    </form>
+    <nav id="links">
+      <button id="open" type="button">Открыть в bb</button>
+      <button id="fresh" type="button">Новый разговор</button>
+    </nav>
+  </body>
+</html>
