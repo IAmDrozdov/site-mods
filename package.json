@@ -15,7 +15,7 @@
   "scripts": {
     "install-host": "node host/install.mjs",
     "open": "node tools/open.mjs",
-    "test": "node --test \"tests/*.test.mjs\" \"extension/sites/**/*.test.mjs\"",
+    "test": "node --test \"tests/*.test.mjs\" \"extension/{sites,private}/**/*.test.mjs\"",
     "live": "node tests/live.mjs"
   },
   "devDependencies": {

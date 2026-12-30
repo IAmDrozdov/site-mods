@@ -1,4 +1,4 @@
-// Keeps Chrome in step with the files in sites/: registers mods, swaps edited ones in open tabs, notices broken ones.
+// Keeps Chrome in step with the files in sites/ and private/: registers mods, swaps edited ones in open tabs, notices broken ones.
 import { covers, listMods, read } from './registry.js';
 
 const RUNTIME = 'core/runtime.js';

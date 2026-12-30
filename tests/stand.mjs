@@ -14,7 +14,7 @@ export async function stand({ files = {}, prepare = async () => {} } = {}) {
     await mkdir(dirname(join(extension, path)), { recursive: true });
     await writeFile(join(extension, path), text);
   };
-  await write('sites/mods.json', '[]');
+  for (const folder of ['sites', 'private']) await write(`${folder}/mods.json`, '[]');
   for (const [path, text] of Object.entries(files)) await write(path, text);
   await mkdir(profile);
   await prepare({ folder, profile });

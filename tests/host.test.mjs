@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmod, cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -96,6 +96,16 @@ test('the agent is told which mod the conversation is about and what the others 
   const { input } = (await calls()).at(-1);
   assert.match(input, /This conversation is about extension\/sites\/shop\.com\/menu\//);
   assert.match(input, /- "спрячь баннер"\n- extension\/sites\/shop\.com\/cart\/: "корзина"/);
+});
+
+test('the agent is sent to private/ for a mod that lives there', async () => {
+  await mkdir(join(root, 'extension/private/shop.com/menu'), { recursive: true });
+  await ask({ ...request, page: null, mod: 'shop.com/menu', others: [{ mod: 'shop.com/cart', text: 'корзина' }] });
+  await rm(join(root, 'extension'), { recursive: true });
+  const { input } = (await calls()).at(-1);
+  assert.match(input, /- extension\/private\/shop\.com\/menu\/ \(Меню\)/);
+  assert.match(input, /This conversation is about extension\/private\/shop\.com\/menu\/:/);
+  assert.match(input, /- extension\/sites\/shop\.com\/cart\/: "корзина"/);
 });
 
 test('a new conversation deletes the saved page', async () => {

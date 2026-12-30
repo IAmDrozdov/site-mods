@@ -1,5 +1,6 @@
 // Chrome starts this program for one message from the extension: it turns the message into a bb command and answers.
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,8 @@ function bb(args, input = '') {
       if (error || answer?.ok === false) return reject(new Error(`bb: ${answer?.error?.message ?? error.message}`));
       resolve(answer);
     });
+    // bb may finish without reading its input; its answer above says how it went.
+    child.stdin.on('error', () => {});
     child.stdin.end(input);
   });
 }
@@ -38,17 +41,20 @@ async function savePage(chat, page) {
   return folder;
 }
 
+// Mods that stay out of git live in private/, the others in sites/.
+const folderOf = (id) => `extension/${existsSync(join(ROOT, 'extension/private', id)) ? 'private' : 'sites'}/${id}/`;
+
 const oneLine = (text) => text.replace(/\s+/g, ' ');
 
 function promptFor({ site, url, title, text, mods, mod, others = [] }, folder) {
   const page = folder
     ? `The page as the user sees it right now, signed in: ${folder}/page.html (without scripts and field values) and ${folder}/screen.jpg.`
     : 'The user did not attach the page.';
-  const known = mods.map((one) => `- extension/sites/${one.id}/ (${one.title})`).join('\n');
+  const known = mods.map((one) => `- ${folderOf(one.id)} (${one.title})`).join('\n');
   const subject = mod
-    ? `This conversation is about extension/sites/${mod}/: change that mod.`
+    ? `This conversation is about ${folderOf(mod)}: change that mod.`
     : 'This conversation has no mod yet: add one for this site or its parent domain, unless the user asks to change one of the mods above.';
-  const busy = others.map((one) => `- ${one.mod ? `extension/sites/${one.mod}/: ` : ''}${JSON.stringify(oneLine(one.text))}`).join('\n');
+  const busy = others.map((one) => `- ${one.mod ? `${folderOf(one.mod)}: ` : ''}${JSON.stringify(oneLine(one.text))}`).join('\n');
   const neighbours = busy && `
 Other agents are working for the user on this site right now, each on its own request. Leave those to them, and keep out of the way of what they add to the page:
 ${busy}

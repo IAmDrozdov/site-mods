@@ -1,6 +1,6 @@
 // What the user and the agent see when a mod or the list is broken.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { errorsOf, list, mainFile, marks, mod, stand, untilErrors, untilMarks } from './stand.mjs';
@@ -82,6 +82,22 @@ test('a bad entry is reported and the rest of the list works', async () => {
   const bad = [{ site: 'com', mod: 'all' }, { site: 'shop.test', mod: '../core' }, null];
   await s.write('sites/mods.json', JSON.stringify([...bad, ...JSON.parse(list('shop.test/menu', 'shop.test/menu'))]));
   await untilErrors(s, 'mods.json: com/all', 'mods.json: shop.test/../core', 'mods.json: shop.test/menu', 'mods.json: undefined/undefined');
+  await untilMarks(page, 'two');
+});
+
+test('mods from private/ run beside the others, and the folder may come and go', async () => {
+  await s.write('sites/mods.json', list('shop.test/menu'));
+  await s.write('private/shop.test/own/main.js', mod('shop.test/own', 'own'));
+  await s.write('private/mods.json', list('shop.test/own'));
+  await untilErrors(s);
+  await untilMarks(page, 'own', 'two');
+  await s.write('private/mods.json', '[ { broken');
+  await untilErrors(s, 'private/mods.json');
+  assert.deepEqual((await marks(page)).sort(), ['own', 'two']);
+  await s.write('private/mods.json', list('shop.test/own', 'shop.test/menu'));
+  await untilErrors(s, 'private/mods.json: shop.test/menu');
+  await rm(join(s.folder, 'extension/private'), { recursive: true });
+  await untilErrors(s);
   await untilMarks(page, 'two');
 });
 
