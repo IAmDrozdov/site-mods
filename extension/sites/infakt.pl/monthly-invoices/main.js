@@ -199,13 +199,16 @@ defineMod('infakt.pl/monthly-invoices', ({ signal, onStop, css, part }) => {
     const shown = (id) => document.getElementById(id)?.value;
     const row = form.getValues(ROW);
     const cents = (testId) => find(testId)?.value.replace(/\D/g, '');
-    const texts = [...find('invoice-form').querySelectorAll('textarea[name="name"]')].map((one) => one.value);
+    // A narrow window has the number and the description in plain inputs, and an input drops line breaks.
+    const bare = (text) => text.replace(/\s/g, '');
+    const texts = [...find('invoice-form').querySelectorAll('input, textarea')].map((one) => bare(one.value));
+    const shownNumber = find('invoice-number');
     const checks = {
-      'номер': !number || find('invoice-number')?.textContent.includes(number),
+      'номер': !number || [shownNumber?.textContent, shownNumber?.querySelector('input')?.value].some((text) => text?.includes(number)),
       'дата выставления': shown('invoice_date') === dotted(invoiceDate),
       'дата продажи': shown('sale_date') === dotted(period.last),
       'срок оплаты': !paymentDate || shown('payment_date') === dotted(paymentDate),
-      'описание услуги': names.every((name, i) => !name || (texts[i] === name && form.getValues(`productsFormValues.products.${i}.name`) === name)),
+      'описание услуги': names.every((name, i) => !name || (texts.includes(bare(name)) && form.getValues(`productsFormValues.products.${i}.name`) === name)),
       'количество': !item || (row.quantity === (item.quantity ?? '') && find('quantity')?.value === String(item.quantity ?? '')),
       'сумма': !item || (row.net_price === item.total && Number(cents('net_price')) === item.total),
     };

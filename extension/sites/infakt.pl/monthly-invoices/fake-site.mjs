@@ -21,7 +21,7 @@ const startPage = () => html(`<header><button data-variant="secondary" class="se
   <script>setTimeout(() => (document.querySelector('.issue button').__reactProps$fake = {}), 300)</script>`);
 
 // The form of a copied invoice. An emptied quantity counts as 1, the next number is asked for again after every new layout.
-const formPage = (invoice, { without, relapse }) => html(`<div id="root"></div><script>
+const formPage = (invoice, { without, relapse, narrow }) => html(`<div id="root"></div><script>
   const invoice = ${JSON.stringify(invoice)}, without = '${without}';
   const root = document.querySelector('#root');
   const show = (date) => [date.getDate(), date.getMonth() + 1, date.getFullYear()].map((n) => String(n).padStart(2, '0')).join('.');
@@ -52,11 +52,13 @@ const formPage = (invoice, { without, relapse }) => html(`<div id="root"></div><
     };
     const row = () => values.productsFormValues.products[0];
     function render() {
-      $('[data-testid="invoice-number"]').textContent = 'Numer: ' + values.invoice_number.number;
+      const number = $('[data-testid="invoice-number"]');
+      if (number.firstElementChild) number.firstElementChild.value = values.invoice_number.number;
+      else number.textContent = 'Numer: ' + values.invoice_number.number;
       put('#invoice_date', show(values.invoice_date));
       put('#sale_date', show(values.sale_date.sale_date));
       put('#payment_date', show(values.payment_date));
-      put('textarea[name="name"]', row().name);
+      put('textarea[name="name"], .name', row().name);
       if (document.activeElement !== $('[data-testid="quantity"]')) put('[data-testid="quantity"]', row().quantity);
       put('[data-testid="unit_net_price"]', money(row().unit_net_price_before_discount));
       put('[data-testid="net_price"]', money(row().net_price));
@@ -65,9 +67,9 @@ const formPage = (invoice, { without, relapse }) => html(`<div id="root"></div><
       const old = $('.layout');
       const next = document.createElement('div');
       next.className = 'layout';
-      next.innerHTML = '<div><h2 data-testid="form-title">Nowa faktura</h2></div><div class="card"><p data-testid="invoice-number"></p>'
+      next.innerHTML = '<div><h2 data-testid="form-title">Nowa faktura</h2></div><div class="card"><p data-testid="invoice-number">${narrow ? '<input>' : ''}</p>'
         + ['invoice_date', 'sale_date', 'payment_date'].filter((id) => id !== without).map((id) => '<input readonly id="' + id + '">').join('')
-        + '<textarea name="name"></textarea>' + ['quantity', 'unit_net_price', 'net_price'].map((id) => '<input data-testid="' + id + '">').join('')
+        + '${narrow ? '<input class="name">' : '<textarea name="name"></textarea>'}' + ['quantity', 'unit_net_price', 'net_price'].map((id) => '<input data-testid="' + id + '">').join('')
         + '<button id="send">Wyślij do KSeF</button><button id="save">Zapisz</button></div>';
       form.append(next);
       setTimeout(() => {
@@ -97,11 +99,15 @@ const formPage = (invoice, { without, relapse }) => html(`<div id="root"></div><
   setTimeout(mount, 200);
 </script>`);
 
-// Change a field of site before opening a page. close() fails when anything but GET has left the pages.
-export async function fakeInfakt({ now = NEW_YEAR } = {}) {
+async function withExtension() {
   const mods = JSON.parse(await readFile(`${EXTENSION}/sites/mods.json`, 'utf8'));
-  const s = await stand({ files: { 'sites/mods.json': JSON.stringify(mods.filter((one) => one.mod === 'monthly-invoices')) } });
-  const site = { signedIn: true, documents, without: '', relapse: false, delay: 0 };
+  return stand({ files: { 'sites/mods.json': JSON.stringify(mods.filter((one) => one.mod === 'monthly-invoices')) } });
+}
+
+// Change a field of site before opening a page. close() fails when anything but GET has left the pages.
+export async function fakeInfakt({ now = NEW_YEAR, launch = withExtension } = {}) {
+  const s = await launch();
+  const site = { signedIn: true, documents, without: '', relapse: false, narrow: false, failing: false, delay: 0 };
   const sent = [];
   await s.context.addInitScript(clock(now)); // not in the page itself: the mod starts before it
   s.context.on('request', (request) => request.method() === 'GET' || sent.push(`${request.method()} ${request.url()}`));
@@ -118,6 +124,7 @@ export async function fakeInfakt({ now = NEW_YEAR } = {}) {
     if (host === 'front.infakt.pl') return page(uuid ? formPage(found, site) : listPage(site));
     const headers = { 'access-control-allow-origin': 'https://front.infakt.pl', 'access-control-allow-credentials': 'true' };
     if (!site.signedIn) return route.fulfill({ status: 401, headers, json: {} });
+    if (site.failing) return route.fulfill({ status: 500, headers, json: {} });
     if (uuid && site.delay) await new Promise((resolve) => setTimeout(resolve, site.delay));
     return route.fulfill({ headers, json: uuid ? found : { entities: site.documents } });
   });

@@ -74,6 +74,15 @@ test('hours stay empty, marked and focused, and inFakt refuses to save without t
   await tab.close();
 });
 
+test('the layout for a narrow window is filled and checked, too', async () => {
+  fake.site.narrow = true;
+  const tab = await fake.open(addressOf(1));
+  await said(tab, '1/01/2027: проверь и сохрани');
+  assert.equal(await tab.locator('.name').inputValue(), wording('2026-12-01', '2026-12-31').replaceAll('\n', ''));
+  fake.site.narrow = false;
+  await tab.close();
+});
+
 test('a new layout keeps the note and the number, a new form is filled again', async () => {
   const tab = await fake.open(addressOf(2));
   await said(tab, 'x-1/01/2027');
