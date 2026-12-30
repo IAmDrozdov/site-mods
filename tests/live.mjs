@@ -21,10 +21,10 @@ try {
   await popup.setViewportSize({ width: 360, height: 560 });
   await page.bringToFront();
   for (const [i, request] of requests.entries()) {
-    await popup.locator('#text').fill(request);
-    await popup.locator('#send').click();
+    await popup.locator('textarea').fill(request);
+    await popup.locator('.main').click();
     log('sent:', request);
-    await popup.locator('.busy').waitFor({ timeout: 20000 });
+    await popup.locator('.status.busy').waitFor({ timeout: 20000 });
     await popup.screenshot({ path: join(tmpdir(), `site-mods-live-${i}-busy.png`) });
     const reply = popup.locator('.bubble.agent, .bubble.error').nth(i);
     await reply.waitFor({ timeout: 600000 });

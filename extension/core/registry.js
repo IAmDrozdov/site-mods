@@ -52,3 +52,22 @@ export async function listMods() {
 
 export const covers = (site, host) => host === site || host.endsWith(`.${site}`);
 export const modsOn = async (host) => (await listMods()).mods.filter((mod) => covers(mod.site, host));
+
+// What the popup lists: every mod of the host with its conversation, then the conversations that have no mod yet.
+export function rowsOn(host, site, mods, chats) {
+  const taken = new Set();
+  const take = (isOwn) => {
+    const chat = chats.find((one) => !taken.has(one) && isOwn(one));
+    taken.add(chat);
+    return chat;
+  };
+  const rows = mods
+    .filter((mod) => covers(mod.site, host))
+    .map((mod) => ({
+      mod,
+      // The first version kept one conversation under the site itself and did not note which mod came out of it.
+      chat: take((chat) => chat.mod === mod.id) ?? take((chat) => !chat.mod && chat.id === mod.site && chat.messages.length),
+    }));
+  const loose = chats.filter((chat) => chat.site === site && chat.messages.length && !taken.has(chat));
+  return [...rows, ...loose.map((chat) => ({ chat }))];
+}

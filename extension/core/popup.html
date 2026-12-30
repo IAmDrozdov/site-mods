@@ -8,26 +8,51 @@
   </head>
   <body>
     <h1 id="site"></h1>
-    <div class="fold"><section id="mods" class="card"></section></div>
-    <div class="fold"><section id="chat" aria-live="polite"></section></div>
-    <form id="form">
-      <textarea id="text" rows="3" placeholder="Что здесь улучшить?" aria-label="Что здесь улучшить?"></textarea>
-      <label class="attach" title="Агент увидит страницу такой, какой её видите вы, вместе с данными аккаунта">
-        <input id="with-page" type="checkbox" /> Приложить снимок страницы
-      </label>
-      <div class="actions">
-        <select id="model" aria-label="Модель">
-          <option value="opus">Opus</option>
-          <option value="sonnet">Sonnet</option>
-          <option value="haiku">Haiku</option>
-          <option value="fable">Fable</option>
-        </select>
-        <button id="send" class="main">Улучшить</button>
+    <div id="rows" class="card"></div>
+    <div class="fold"><div id="notes" class="card"></div></div>
+
+    <template id="row">
+      <div class="fold">
+        <div class="item">
+          <div class="line">
+            <button class="head" type="button" aria-expanded="false">
+              <svg class="sign" viewBox="0 0 16 16" aria-hidden="true"><path /></svg>
+              <span class="words">
+                <span class="title"></span>
+                <span class="about"></span>
+                <span class="status"></span>
+                <span class="error"></span>
+              </span>
+            </button>
+            <input class="switch" type="checkbox" role="switch" />
+          </div>
+        </div>
       </div>
-    </form>
-    <nav id="links">
-      <button id="open" type="button">Открыть в bb</button>
-      <button id="fresh" type="button">Новый разговор</button>
-    </nav>
+    </template>
+
+    <template id="panel">
+      <div class="panel">
+        <div class="chat" aria-live="polite"></div>
+        <form>
+          <textarea name="text" rows="3"></textarea>
+          <label class="attach" title="Агент увидит страницу такой, какой её видите вы, вместе с данными аккаунта">
+            <input name="withPage" type="checkbox" /> Приложить снимок страницы
+          </label>
+          <div class="actions">
+            <select name="model" aria-label="Модель">
+              <option value="opus">Opus</option>
+              <option value="sonnet">Sonnet</option>
+              <option value="haiku">Haiku</option>
+              <option value="fable">Fable</option>
+            </select>
+            <button name="send" class="main">Улучшить</button>
+          </div>
+        </form>
+        <nav>
+          <button class="open" type="button">Открыть в bb</button>
+          <button class="fresh" type="button"></button>
+        </nav>
+      </div>
+    </template>
   </body>
 </html>

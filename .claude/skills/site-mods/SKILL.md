@@ -59,15 +59,16 @@ one `main.js` without `files`.
 
 ## Steps
 
-1. Look at the page. The request may come with `.snapshots/<site>/page.html` and `screen.jpg`: the page
+1. Look at the page. The request may name a folder in `.snapshots/` with `page.html` and `screen.jpg`: the page
    as the user sees it, signed in. Search `page.html` with `rg`, it is large.
 2. Look at the live page in the test browser. It has no logins and is separate from the user's Chrome:
    `pnpm open <url> --shot /tmp/a.png --eval 'document.title'` (`pnpm open` prints all options).
    For hovers and clicks write a throwaway script outside the repository that imports `tools/browser.mjs`.
-3. Write the mod's files first, then add the entry to `mods.json`.
+3. Write the mod's files first, then add the entry to `mods.json`. Other agents may be adding mods at the same moment:
+   read the list again right before the edit and change only your own entry.
 4. Check it: the thing the user asked for happens, the page around it still works, no `mod error`,
    `page error` or `console error` lines that come from the mod. A page behind a login is checked on the snapshot:
-   `pnpm open <url> --page .snapshots/<site>/page.html --shot /tmp/b.png`.
+   `pnpm open <url> --page .snapshots/<folder>/page.html --shot /tmp/b.png`.
    Then `node --test tests/sites.test.mjs "extension/sites/<site>/**/*.test.mjs"`: it checks the list and the mod's tests.
 5. Tell the user what changed on the page and what you could not check.
 
@@ -81,5 +82,6 @@ instead of adding a second one over it.
   name in your answer what exactly goes there.
 - No mods for banks, payments or password fields: say so and stop.
 - Work only in `extension/sites/`. `extension/core/`, `host/` and `tools/` change only when the user asks
-  about the extension itself; then run `pnpm test`.
+  about the extension itself. The user's Chrome reloads the extension a few seconds after a file of `core/` changes, so
+  edit a copy of the repository, run `pnpm test` there and copy the files over when it passes.
 - No commits unless the user asks.

@@ -56,14 +56,14 @@ test('a mod may consist of several files', async () => {
 
 test('the popup lists only mods of this site, and its switch turns a mod off and on', async () => {
   const popup = await openPopup(s.context, s.worker, page);
-  await popup.locator('.row').first().waitFor();
-  assert.deepEqual(await popup.locator('.title').allTextContents(), ['Мод shop.test/menu']);
-  await popup.locator('.switch').click();
+  await popup.locator('.fold').first().waitFor();
+  assert.deepEqual(await popup.locator('.title').allTextContents(), ['Мод shop.test/menu', 'Новое улучшение']);
+  await popup.locator('.switch:visible').click();
   await untilMarks(page);
   await page.reload();
   await page.waitForTimeout(500);
   assert.deepEqual(await marks(page), []);
-  await popup.locator('.switch').click();
+  await popup.locator('.switch:visible').click();
   await untilMarks(page, 'two');
   await popup.close();
 });

@@ -1,6 +1,7 @@
 // The service worker: runs the two loops (mods and chats) and takes commands from the popup.
 import { allChats, forget, improve, isBusy, markSeen, openInBb, poll } from './chats.js';
 import { modsOn } from './registry.js';
+import { reloadIfChanged, rememberLoaded } from './reload.js';
 import { checkTab, sync } from './sync.js';
 
 async function showBadge() {
@@ -15,15 +16,16 @@ async function showBadge() {
 }
 
 async function tick() {
+  if (await reloadIfChanged()) return;
   await Promise.all([sync(), poll()]);
   await showBadge();
 }
 
 const commands = {
   improve: async (message) => improve({ ...message, mods: await modsOn(message.site) }),
-  open: ({ site }) => openInBb(site),
-  forget: ({ site }) => forget(site),
-  seen: ({ site }) => markSeen(site),
+  open: ({ id }) => openInBb(id),
+  forget: ({ id }) => forget(id),
+  seen: ({ id }) => markSeen(id),
 };
 
 chrome.runtime.onMessage.addListener((message, sender) => {
@@ -40,6 +42,7 @@ chrome.storage.session.onChanged.addListener((changes) => {
 chrome.storage.local.onChanged.addListener((changes) => {
   if (changes.disabled) tick();
 });
+chrome.runtime.onInstalled.addListener(rememberLoaded);
 // Without this listener nothing wakes the worker when Chrome starts.
 chrome.runtime.onStartup.addListener(tick);
 chrome.alarms.onAlarm.addListener(tick);

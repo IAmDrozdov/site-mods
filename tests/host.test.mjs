@@ -12,12 +12,12 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 const input = args.includes('-') ? fs.readFileSync(0, 'utf8') : '';
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, input }) + '\\n');
-const status = { thr_busy: 'active', thr_idle: 'idle', thr_bad: 'error' }[args[2]];
+const status = { thr_busy: 'active', thr_idle: 'idle', thr_named: 'idle', thr_bad: 'error' }[args[2]];
 const answers = {
   spawn: { id: 'thr_new', status: 'starting' },
   tell: { threadId: args[2], ok: true },
   show: { thread: { id: args[2], status } },
-  output: { output: 'текст' },
+  output: { output: args[2] === 'thr_named' ? 'Меню ждёт.\\nПроверь.\\n\\nmod: shop.com/menu\\n' : 'текст' },
 };
 if (args[2] === 'thr_gone') {
   console.log(JSON.stringify({ ok: false, error: { code: 'x', message: 'Thread not found' } }));
@@ -40,7 +40,7 @@ const ask = (message) =>
     head.writeUInt32LE(body.length);
     child.stdin.write(Buffer.concat([head, body]));
   });
-const request = { type: 'improve', site: 'shop.com', url: 'https://shop.com/', title: 'Shop', text: '--help и $(whoami)', model: 'opus', mods: [{ id: 'shop.com/menu', title: 'Меню' }] };
+const request = { type: 'improve', chat: 'shop.com_a1', site: 'shop.com', url: 'https://shop.com/', title: 'Shop', text: '--help и $(whoami)', model: 'opus', mods: [{ id: 'shop.com/menu', title: 'Меню' }] };
 
 before(async () => {
   root = await mkdtemp(join(tmpdir(), 'site-mods-host-'));
@@ -64,9 +64,9 @@ test('a new request starts a thread; the words of the user travel as input, not 
   assert.equal(option('--title'), 'shop.com: --help и $(whoami)');
   assert.match(input, /--help и \$\(whoami\)/);
   assert.match(input, /extension\/sites\/shop\.com\/menu\/ \(Меню\)/);
-  assert.match(input, /\.snapshots\/shop\.com\/page\.html/);
-  assert.equal(await readFile(join(root, '.snapshots/shop.com/page.html'), 'utf8'), '<html>cart</html>');
-  assert.equal((await stat(join(root, '.snapshots/shop.com/page.html'))).mode & 0o777, 0o600);
+  assert.match(input, /\.snapshots\/shop\.com_a1\/page\.html/);
+  assert.equal(await readFile(join(root, '.snapshots/shop.com_a1/page.html'), 'utf8'), '<html>cart</html>');
+  assert.equal((await stat(join(root, '.snapshots/shop.com_a1/page.html'))).mode & 0o777, 0o600);
 });
 
 test('the next request goes to the same thread', async () => {
@@ -83,9 +83,24 @@ test('bb statuses become working, done and failed', async () => {
   assert.match((await ask({ type: 'status', threadId: 'thr_gone' })).error, /Thread not found/);
 });
 
+test('the line that names the mod is read and not shown', async () => {
+  assert.deepEqual(await ask({ type: 'status', threadId: 'thr_named' }), { state: 'done', output: 'Меню ждёт.\nПроверь.', mod: 'shop.com/menu' });
+});
+
+test('the agent is told which mod the conversation is about and what the others do', async () => {
+  await ask({ ...request, page: null });
+  const alone = (await calls()).at(-1).input;
+  assert.match(alone, /This conversation has no mod yet/);
+  assert.doesNotMatch(alone, /Other agents/);
+  await ask({ ...request, page: null, mod: 'shop.com/menu', others: [{ text: 'спрячь\nбаннер' }, { mod: 'shop.com/cart', text: 'корзина' }] });
+  const { input } = (await calls()).at(-1);
+  assert.match(input, /This conversation is about extension\/sites\/shop\.com\/menu\//);
+  assert.match(input, /- "спрячь баннер"\n- extension\/sites\/shop\.com\/cart\/: "корзина"/);
+});
+
 test('a new conversation deletes the saved page', async () => {
-  assert.deepEqual(await ask({ type: 'forget', site: 'shop.com' }), {});
-  await assert.rejects(stat(join(root, '.snapshots/shop.com')));
+  assert.deepEqual(await ask({ type: 'forget', chat: 'shop.com_a1' }), {});
+  await assert.rejects(stat(join(root, '.snapshots/shop.com_a1')));
 });
 
 test('bad messages never reach bb', async () => {
@@ -95,7 +110,10 @@ test('bad messages never reach bb', async () => {
     { ...request, model: '--permission-mode' },
     { ...request, mods: [{ id: '../host/x', title: 'x' }] },
     { ...request, threadId: '--help' },
-    { type: 'forget', site: '..' },
+    { ...request, chat: 'shop.com_../..' },
+    { ...request, mod: '../../host' },
+    { type: 'forget', chat: '..' },
+    { type: 'forget', chat: '' },
     { type: 'constructor' },
   ]) {
     assert.ok((await ask(bad)).error, JSON.stringify(bad));

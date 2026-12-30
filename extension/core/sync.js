@@ -5,7 +5,7 @@ const RUNTIME = 'core/runtime.js';
 const LOOKS = [300, 5000]; // ms: most mods fail at once, one that waits for something on the page fails later
 const PATIENCE = 1000; // ms to wait for an answer from a tab; the script still runs there when the tab wakes up
 
-const hash = async (text) => {
+export const hash = async (text) => {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 };

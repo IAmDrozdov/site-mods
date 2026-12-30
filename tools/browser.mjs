@@ -25,6 +25,11 @@ export async function launch({ profile = '', extension = EXTENSION, width = 1600
     ],
   });
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  // As in the user's Chrome: with developer mode off an extension that reloads itself stays switched off.
+  const settings = await context.newPage();
+  await settings.goto('chrome://extensions');
+  await settings.evaluate(() => chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }));
+  await settings.close();
   return { context, worker };
 }
 

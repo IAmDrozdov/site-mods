@@ -1,4 +1,4 @@
-// One conversation per site. The agent works in a bb thread; this file sends requests to it and collects replies.
+// Conversations, any number per site, each with a bb thread of its own. This file sends requests and collects replies.
 // Only this file knows how a conversation and a draft are stored.
 
 const HOST = 'com.site_mods.host';
@@ -8,34 +8,52 @@ const MISSES_LIMIT = 6; // polls in a row
 const PREFIX = 'chat:';
 const DRAFT_PREFIX = 'draft:';
 
-export async function loadChat(site) {
-  return (await chrome.storage.local.get(PREFIX + site))[PREFIX + site] ?? { messages: [], phase: null };
+// The first version kept one conversation per site, under the site alone: such an id is still good.
+export const newChatId = (site) => `${site}_${Date.now().toString(36)}`;
+const siteOf = (id) => id.replace(/_[a-z0-9]+$/, '');
+
+export async function loadChat(id) {
+  return (await chrome.storage.local.get(PREFIX + id))[PREFIX + id] ?? null;
 }
 
-export const isBusy = (chat) => Boolean(chat.phase);
+export async function allChats() {
+  const stored = await chrome.storage.local.get(null);
+  return Object.entries(stored)
+    .filter(([key]) => key.startsWith(PREFIX))
+    .map(([key, chat]) => ({ ...chat, id: key.slice(PREFIX.length), site: siteOf(key.slice(PREFIX.length)) }));
+}
 
-export const loadDraft = async (site) => (await chrome.storage.local.get(DRAFT_PREFIX + site))[DRAFT_PREFIX + site] ?? '';
-export const saveDraft = (site, text) =>
-  text ? chrome.storage.local.set({ [DRAFT_PREFIX + site]: text }) : chrome.storage.local.remove(DRAFT_PREFIX + site);
+export const isBusy = (chat) => Boolean(chat?.phase);
+// The mod appeared after this conversation sent its request: its agent may be the author, and still at work.
+export const mayBeWriting = (chat, mod) => isBusy(chat) && !chat.mod && Boolean(chat.known) && !chat.known.includes(mod.id);
+export const isSending = (chat) => chat.phase === 'sending' && Date.now() - chat.since <= SENDING_LIMIT;
 
-export function watch(site, { onChat, onDraft }) {
+export const loadDraft = async (id) => (await chrome.storage.local.get(DRAFT_PREFIX + id))[DRAFT_PREFIX + id] ?? '';
+export const saveDraft = (id, text) =>
+  text ? chrome.storage.local.set({ [DRAFT_PREFIX + id]: text }) : chrome.storage.local.remove(DRAFT_PREFIX + id);
+
+export function watchChats(onChange) {
   chrome.storage.local.onChanged.addListener((changes) => {
-    if (changes[PREFIX + site]) onChat();
-    if (changes[DRAFT_PREFIX + site]) onDraft(changes[DRAFT_PREFIX + site].newValue ?? '');
+    if (Object.keys(changes).some((key) => key.startsWith(PREFIX))) onChange();
   });
 }
 
 // Edits run one after another, so a reply never overwrites a request that is being sent.
 let queue = Promise.resolve();
-function change(site, edit) {
-  const job = queue.then(async () => {
-    const chat = await loadChat(site);
-    edit(chat);
-    await chrome.storage.local.set({ [PREFIX + site]: chat });
-  });
+function inTurn(work) {
+  const job = queue.then(work);
   queue = job.catch(() => {});
   return job;
 }
+
+// A conversation that is gone stays gone, unless the edit brings a fresh one.
+const change = (id, edit, fresh = null) =>
+  inTurn(async () => {
+    const chat = (await loadChat(id)) ?? fresh;
+    if (!chat) return;
+    await edit(chat);
+    await chrome.storage.local.set({ [PREFIX + id]: chat });
+  });
 
 async function ask(message) {
   let answer;
@@ -75,67 +93,75 @@ const finish = (chat, from, text) => {
   chat.messages.push({ from, text });
 };
 
-export async function improve({ site, tabId, text, model, withPage, mods }) {
+// What the other agents on this site are busy with, so that this one keeps out of their way.
+const othersOn = async (site, id) =>
+  (await allChats())
+    .filter((chat) => chat.site === site && chat.id !== id && isBusy(chat))
+    .map((chat) => ({ mod: chat.mod, text: chat.messages[0].text.slice(0, 200) }));
+
+export async function improve({ id, mod, site, tabId, text, model, withPage, mods }) {
   const since = Date.now();
-  // An answer that comes after "new conversation" or a timeout belongs to nobody.
+  // An answer that comes after the conversation was removed or timed out belongs to nobody.
   const isCurrent = (chat) => chat.phase === 'sending' && chat.since === since;
-  await change(site, (chat) => {
-    chat.messages.push({ from: 'me', text });
-    Object.assign(chat, { phase: 'sending', since, live: '', misses: 0, unread: false });
-  });
+  await change(
+    id,
+    (chat) => {
+      chat.messages.push({ from: 'me', text });
+      chat.mod ??= mod;
+      Object.assign(chat, { phase: 'sending', since, live: '', misses: 0, unread: false, known: mods.map((one) => one.id) });
+    },
+    { messages: [] },
+  );
   try {
     const tab = await chrome.tabs.get(tabId);
     const page = withPage ? await takeSnapshot(tab) : null;
-    const { threadId } = await loadChat(site);
-    const known = mods.map(({ id, title }) => ({ id, title }));
-    const answer = await ask({ type: 'improve', site, url: tab.url, title: tab.title, text, model, threadId, page, mods: known });
-    await change(site, (chat) => isCurrent(chat) && Object.assign(chat, { threadId: answer.threadId, phase: 'working' }));
+    const { threadId } = (await loadChat(id)) ?? {};
+    const known = mods.map((one) => ({ id: one.id, title: one.title }));
+    const others = await othersOn(site, id);
+    const answer = await ask({ type: 'improve', chat: id, mod, site, url: tab.url, title: tab.title, text, model, threadId, page, mods: known, others });
+    await change(id, (chat) => isCurrent(chat) && Object.assign(chat, { threadId: answer.threadId, phase: 'working' }));
   } catch (error) {
-    await change(site, (chat) => isCurrent(chat) && finish(chat, 'error', error.message));
-    await saveDraft(site, text);
+    // The draft first: the popup looks for it when it sees the error. What was typed meanwhile matters more.
+    if (isCurrent((await loadChat(id)) ?? {}) && !(await loadDraft(id))) await saveDraft(id, text);
+    await change(id, (chat) => isCurrent(chat) && finish(chat, 'error', error.message));
   }
 }
 
-export async function openInBb(site) {
-  const { threadId } = await loadChat(site);
+export async function openInBb(id) {
+  const { threadId } = await loadChat(id);
   try {
     await ask({ type: 'open', threadId });
   } catch (error) {
-    await change(site, (chat) => chat.messages.push({ from: 'error', text: error.message }));
+    await change(id, (chat) => chat.messages.push({ from: 'error', text: error.message }));
   }
 }
 
-export async function forget(site) {
-  await change(site, (chat) => {
-    for (const key of Object.keys(chat)) delete chat[key];
-    Object.assign(chat, { messages: [], phase: null });
-  });
-  await ask({ type: 'forget', site }).catch((error) => console.warn('[site-mods] the page snapshot stays', error));
+export async function forget(id) {
+  await inTurn(() => chrome.storage.local.remove(PREFIX + id));
+  await saveDraft(id, '');
+  await ask({ type: 'forget', chat: id }).catch((error) => console.warn('[site-mods] the page snapshot stays', error));
 }
 
-export const markSeen = (site) => change(site, (chat) => (chat.unread = false));
+export const markSeen = (id) => change(id, (chat) => (chat.unread = false));
 
-export async function allChats() {
-  const stored = await chrome.storage.local.get(null);
-  return Object.entries(stored)
-    .filter(([key]) => key.startsWith(PREFIX))
-    .map(([key, chat]) => ({ site: key.slice(PREFIX.length), ...chat }));
-}
-
-async function collect({ site, threadId, since }) {
+async function collect({ id, threadId, since }) {
   const isSame = (chat) => chat.phase === 'working' && chat.threadId === threadId && chat.since === since;
   try {
-    const { state, output } = await ask({ type: 'status', threadId });
-    await change(site, (chat) => {
+    const { state, output, mod } = await ask({ type: 'status', threadId });
+    await change(id, async (chat) => {
       if (!isSame(chat)) return;
       chat.misses = 0;
       if (state === 'working') chat.live = output;
       else if (state === 'done') finish(chat, 'agent', output);
       else finish(chat, 'error', 'Агент остановился с ошибкой. Подробности в bb.');
+      if (state !== 'done' || !mod) return;
+      // A mod has one conversation; a second one that touched it keeps a row of its own.
+      const isTaken = (await allChats()).some((other) => other.id !== id && other.mod === mod);
+      if (!isTaken) chat.mod = mod;
     });
   } catch (error) {
     // bb may be restarting while the agent keeps working.
-    await change(site, (chat) => {
+    await change(id, (chat) => {
       if (!isSame(chat)) return;
       chat.misses += 1;
       if (chat.misses >= MISSES_LIMIT) finish(chat, 'error', error.message);
@@ -143,15 +169,18 @@ async function collect({ site, threadId, since }) {
   }
 }
 
+async function giveUpSending({ id, since }) {
+  await change(id, (chat) => {
+    if (chat.phase === 'sending' && chat.since === since) finish(chat, 'error', 'Запрос не дошёл до bb. Отправьте его ещё раз.');
+  });
+}
+
 async function pollAll() {
-  for (const chat of await allChats()) {
-    if (chat.phase === 'working') await collect(chat);
-    if (chat.phase === 'sending' && Date.now() - chat.since > SENDING_LIMIT) {
-      await change(chat.site, (current) => {
-        if (current.phase === 'sending' && current.since === chat.since) finish(current, 'error', 'Запрос не дошёл до bb. Отправьте его ещё раз.');
-      });
-    }
-  }
+  const chats = await allChats();
+  await Promise.all([
+    ...chats.filter((chat) => chat.phase === 'working').map(collect),
+    ...chats.filter((chat) => chat.phase === 'sending' && !isSending(chat)).map(giveUpSending),
+  ]);
 }
 
 let polledAt = 0;
